@@ -622,15 +622,15 @@
                                 <span>🖨️</span> Cetak Struk (Browser)
                             </button>
                             <button id="btn-print-bt" type="button" class="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition">
-                                <span>📶</span> Cetak Bluetooth
+                        <div class="grid grid-cols-3 gap-2">
+                            <button id="btn-download-pdf" type="button" class="py-2.5 px-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold flex items-center justify-center gap-1 transition">
+                                <span>📥</span> PDF
                             </button>
-                        </div>
-                        <div class="grid grid-cols-2 gap-2">
-                            <button id="btn-download-pdf" type="button" class="py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition">
-                                <span>📥</span> Download PDF
+                            <button id="btn-download-jpg" type="button" class="py-2.5 px-2 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-xs font-bold flex items-center justify-center gap-1 transition">
+                                <span>🖼️</span> JPG
                             </button>
-                            <button id="btn-download-txt" type="button" class="py-2.5 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition">
-                                <span>📄</span> Download TXT
+                            <button id="btn-download-txt" type="button" class="py-2.5 px-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center justify-center gap-1 transition">
+                                <span>📄</span> TXT
                             </button>
                         </div>
                         <button type="button" data-close="receipt-modal" class="w-full py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 transition">
@@ -1859,102 +1859,135 @@
             showToast('Nota TXT berhasil didownload!');
         });
 
-        document.getElementById('btn-add-product').addEventListener('click', () => openProductModal(''));
-        document.getElementById('product-form').addEventListener('submit', (e) => {
-            e.preventDefault();
-            const id = document.getElementById('prod-id').value;
-            const data = {
-                emoji: document.getElementById('prod-emoji').value.trim() || '📦',
-                name: document.getElementById('prod-name').value.trim(),
-                barcode: document.getElementById('prod-barcode').value.trim(),
-                category: document.getElementById('prod-category').value,
-                price: Math.max(0, Number(document.getElementById('prod-price').value) || 0),
-                stock: Math.max(0, Number(document.getElementById('prod-stock').value) || 0)
-            };
-            if (id) {
-                const idx = products.findIndex(x => x.id === id);
-                if (idx >= 0) products[idx] = { ...products[idx], ...data };
-                showToast('Produk diperbarui.');
-            } else {
-                products.unshift({ id: 'p_' + Date.now(), ...data });
-                showToast('Produk ditambahkan.');
-            }
-            saveProducts();
-            closeModal('product-modal');
-            renderManageProducts();
-            renderPosProducts();
-        });
-
-        document.getElementById('btn-clear-history').addEventListener('click', () => {
-            showConfirm('Hapus semua riwayat transaksi dan kasbon?', () => {
-                history = [];
-                saveHistory();
-                renderLaporan();
-                showToast('Riwayat dihapus.');
-            });
-        });
-
-        // Export Riwayat ke CSV (Excel)
-        document.getElementById('btn-export-csv').addEventListener('click', () => {
-            if (history.length === 0) {
-                showToast('Belum ada transaksi untuk diexport.');
-                return;
-            }
-            const headers = ['No. Nota', 'Tanggal', 'Kasir', 'Metode', 'Status', 'Pelanggan', 'No. WA', 'Subtotal', 'Diskon', 'Total'];
-            const rows = history.map(t => [
-                t.invoiceNo,
-                formatDateTime(t.dateISO),
-                t.cashier,
-                t.method,
-                (t.isKasbon && !t.paidOff) ? 'BELUM LUNAS' : 'LUNAS',
-                t.customerName || '',
-                t.customerWa || '',
-                t.subtotal,
-                t.discount,
-                t.total
-            ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
-            const csv = [headers.join(','), ...rows].join('\n');
-            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `Laporan-ZAMKASIR-${getTodayKey()}.csv`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-            showToast('Laporan CSV berhasil diunduh!');
-        });
-
-        // Sinkronisasi ke Google Sheets
-        document.getElementById('btn-sync-sheets').addEventListener('click', async () => {
-            const urlInput = document.getElementById('set-gas-url').value.trim();
-            if (!urlInput) {
-                showToast('Isi URL Web App Google Apps Script dulu.');
-                return;
-            }
-            settings.gasUrl = urlInput;
-            saveSettings();
-            const note = document.getElementById('sync-status-note');
-            note.textContent = 'Menyinkronkan data ke Google Sheets...';
+        // Download Nota JPG (Canvas 2D murni, tajam & ringan)
+        document.getElementById('btn-download-jpg').addEventListener('click', () => {
+            if (!activeReceiptTrx) return;
             try {
-                await fetch(urlInput, {
-                    method: 'POST',
-                    mode: 'no-cors',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        action: 'sync_all',
-                        products,
-                        history
-                    })
+                const trx = activeReceiptTrx;
+                const is80 = settings.paperSize === '80';
+                const canvasW = is80 ? 640 : 460;
+                const pad = 28;
+                const lineH = 26;
+                const itemCount = (trx.items || []).length;
+
+                // Hitung tinggi kanvas secara dinamis agar tidak terpotong
+                let estH = 340 + itemCount * (lineH * 2 + 6);
+                if (trx.customerName) estH += lineH;
+                if (trx.discount > 0) estH += lineH;
+                if (trx.storeAddress) estH += lineH;
+                if (trx.storePhone) estH += lineH;
+
+                const canvas = document.createElement('canvas');
+                canvas.width = canvasW;
+                canvas.height = estH;
+                const ctx = canvas.getContext('2d');
+
+                // Latar belakang putih bersih
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, canvasW, estH);
+                ctx.fillStyle = '#0f172a';
+                ctx.textBaseline = 'top';
+
+                let y = 26;
+                const centerX = canvasW / 2;
+                const drawDash = () => {
+                    ctx.strokeStyle = '#64748b';
+                    ctx.setLineDash([6, 4]);
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath();
+                    ctx.moveTo(pad, y + 6);
+                    ctx.lineTo(canvasW - pad, y + 6);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                    y += 18;
+                };
+
+                // Header Toko
+                ctx.textAlign = 'center';
+                ctx.font = 'bold 24px "JetBrains Mono", monospace';
+                ctx.fillText(String(trx.storeName || 'ZAMKASIR').toUpperCase(), centerX, y);
+                y += 32;
+                ctx.font = '15px "JetBrains Mono", monospace';
+                ctx.fillStyle = '#334155';
+                if (trx.storeAddress) {
+                    ctx.fillText(trx.storeAddress, centerX, y, canvasW - pad * 2);
+                    y += 22;
+                }
+                if (trx.storePhone) {
+                    ctx.fillText('WA: ' + trx.storePhone, centerX, y);
+                    y += 22;
+                }
+                ctx.fillStyle = '#0f172a';
+                drawDash();
+
+                // Metadata Nota
+                const drawPair = (left, right, bold = false, size = 15) => {
+                    ctx.font = `${bold ? 'bold ' : ''}${size}px "JetBrains Mono", monospace`;
+                    ctx.textAlign = 'left';
+                    ctx.fillText(left, pad, y);
+                    ctx.textAlign = 'right';
+                    ctx.fillText(right, canvasW - pad, y);
+                    y += lineH;
+                };
+
+                drawPair('No', trx.invoiceNo);
+                drawPair('Tgl', formatDateTime(trx.dateISO));
+                drawPair('Kasir', trx.cashier);
+                if (trx.customerName) drawPair('Pelanggan', trx.customerName, true);
+                drawDash();
+
+                // Daftar Item
+                (trx.items || []).forEach(it => {
+                    ctx.textAlign = 'left';
+                    ctx.font = 'bold 16px "JetBrains Mono", monospace';
+                    ctx.fillText(String(it.name), pad, y, canvasW - pad * 2);
+                    y += 22;
+                    ctx.font = '15px "JetBrains Mono", monospace';
+                    ctx.fillText(`${it.qty} x ${formatRibuan(it.price)}`, pad, y);
+                    ctx.textAlign = 'right';
+                    ctx.fillText(formatRibuan(it.qty * it.price), canvasW - pad, y);
+                    y += 30;
                 });
-                const ts = new Date().toLocaleTimeString('id-ID');
-                note.textContent = `Sinkronisasi terkirim ke Google Sheets pukul ${ts}.`;
-                showToast('Data berhasil dikirim ke Google Sheets!');
+                drawDash();
+
+                // Ringkasan Total
+                drawPair('Subtotal', formatRibuan(trx.subtotal));
+                if (trx.discount > 0) drawPair('Diskon', '-' + formatRibuan(trx.discount));
+                y += 4;
+                drawPair('TOTAL', 'Rp ' + formatRibuan(trx.total), true, 20);
+                drawPair(
+                    String(trx.method),
+                    (trx.isKasbon && !trx.paidOff) ? 'BELUM LUNAS' : ('Rp ' + formatRibuan(trx.paid))
+                );
+                if (trx.isKasbon && !trx.paidOff) {
+                    drawPair('Sisa Kasbon', 'Rp ' + formatRibuan(trx.total - (trx.paid || 0)), true);
+                } else {
+                    drawPair('Kembali', 'Rp ' + formatRibuan(trx.change));
+                }
+                drawDash();
+
+                // Footer
+                ctx.textAlign = 'center';
+                ctx.font = '14px "JetBrains Mono", monospace';
+                ctx.fillStyle = '#334155';
+                ctx.fillText(trx.footer || 'Terima kasih sudah berbelanja!', centerX, y, canvasW - pad * 2);
+                y += 24;
+                ctx.font = '12px "JetBrains Mono", monospace';
+                ctx.fillStyle = '#64748b';
+                ctx.fillText('Dicetak oleh ZAMKASIR', centerX, y);
+
+                // Export ke JPG & Download
+                const dataUrl = canvas.toDataURL('image/jpeg', 0.95);
+                const a = document.createElement('a');
+                a.href = dataUrl;
+                a.download = `Nota-${trx.invoiceNo}.jpg`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                showToast('Nota JPG berhasil didownload!');
             } catch (err) {
                 console.error(err);
-                note.textContent = 'Gagal menghubungi Google Apps Script. Cek kembali URL.';
-                showToast('Gagal sinkronisasi ke Google Sheets.');
+                showToast('Gagal membuat gambar JPG nota.');
             }
         });
 
