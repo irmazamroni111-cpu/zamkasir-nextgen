@@ -475,9 +475,15 @@
 
                 <!-- Kartu Sinkronisasi Google Sheets & Backup Data -->
                 <div class="glass border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-3">
-                    <div>
-                        <h3 class="text-base font-extrabold">Sinkronisasi Google Sheets &amp; Backup</h3>
-                        <p class="text-xs text-slate-500 dark:text-slate-400">Simpan seluruh transaksi &amp; stok ke Google Drive Anda sendiri (gratis, tanpa biaya server).</p>
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-base font-extrabold">Sinkronisasi Google Sheets &amp; Backup</h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">Simpan seluruh transaksi &amp; stok ke Google Drive Anda sendiri (gratis, tanpa biaya server).</p>
+                        </div>
+                        <label class="inline-flex items-center gap-2 text-xs font-bold cursor-pointer select-none px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                            <input id="set-auto-sync" type="checkbox" class="rounded text-emerald-600 focus:ring-emerald-500">
+                            <span>Auto-Sync</span>
+                        </label>
                     </div>
                     <div class="space-y-2">
                         <label for="set-gas-url" class="block text-xs font-semibold">URL Web App Google Apps Script (`Code.gs`)</label>
@@ -765,6 +771,7 @@
             products: 'zamkasir_ng_products_v1',
             history: 'zamkasir_ng_history_v1',
             settings: 'zamkasir_ng_settings_v1',
+            pendingSync: 'zamkasir_ng_pending_sync_v1',
             theme: 'zamkasir_ng_theme_v1',
             sound: 'zamkasir_ng_sound_v1'
         };
@@ -794,6 +801,7 @@
             cashierName: 'Kasir 1',
             receiptFooter: 'Terima kasih sudah berbelanja!',
             paperSize: '58',
+            autoSync: true,
             gasUrl: 'https://script.google.com/macros/s/AKfycbyChUwkKTZ0SNhkTA9nmrz-_Bzf7pWnzAvGvHGhtIE-d0QwvZ7PX87JVK5t1vDsK6wc/exec'
         };
 
@@ -808,6 +816,8 @@
         let soundEnabled = true;
         let salesChart = null;
         let html5Scanner = null;
+        let autoSyncTimer = null;
+        let syncInFlight = false;
 
         // Web Bluetooth state
         let btDevice = null;
@@ -922,9 +932,96 @@
             }
         }
 
-        function saveProducts() { localStorage.setItem(KEYS.products, JSON.stringify(products)); }
-        function saveHistory() { localStorage.setItem(KEYS.history, JSON.stringify(history)); }
-        function saveSettings() { localStorage.setItem(KEYS.settings, JSON.stringify(settings)); }
+        function saveProducts(triggerSync = true) {
+            localStorage.setItem(KEYS.products, JSON.stringify(products));
+            if (triggerSync) scheduleAutoSync('products');
+        }
+        function saveHistory(triggerSync = true) {
+            localStorage.setItem(KEYS.history, JSON.stringify(history));
+            if (triggerSync) scheduleAutoSync('history');
+        }
+        function saveSettings(triggerSync = true) {
+            localStorage.setItem(KEYS.settings, JSON.stringify(settings));
+            if (triggerSync) scheduleAutoSync('settings');
+        }
+
+        function setSyncNote(msg) {
+            const el = document.getElementById('sync-status-note');
+            if (el) el.textContent = msg;
+        }
+
+        function hasPendingSync() {
+            return localStorage.getItem(KEYS.pendingSync) === '1';
+        }
+
+        function setPendingSync(flag) {
+            if (flag) localStorage.setItem(KEYS.pendingSync, '1');
+            else localStorage.removeItem(KEYS.pendingSync);
+        }
+
+        async function pushToGoogleSheets(reason = 'manual', showSuccessToast = false) {
+            const gasUrl = String(settings.gasUrl || '').trim();
+            if (!gasUrl) {
+                setSyncNote('URL Google Apps Script belum diisi.');
+                return false;
+            }
+            if (syncInFlight) return false;
+            syncInFlight = true;
+            setSyncNote(`Menyinkronkan (${reason}) ke Google Sheets...`);
+            try {
+                await fetch(gasUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({
+                        action: 'sync_zamkasir',
+                        reason,
+                        exportedAt: new Date().toISOString(),
+                        settings: {
+                            storeName: settings.storeName,
+                            storeAddress: settings.storeAddress,
+                            storePhone: settings.storePhone,
+                            cashierName: settings.cashierName
+                        },
+                        products,
+                        history
+                    })
+                });
+                setPendingSync(false);
+                const nowStr = formatDateTime(new Date().toISOString());
+                setSyncNote(`Tersinkron ke Google Sheets (${reason}) pada ${nowStr}.`);
+                if (showSuccessToast) showToast('Sinkronisasi Google Sheets terkirim.');
+                return true;
+            } catch (err) {
+                console.error(err);
+                setPendingSync(true);
+                setSyncNote('Gagal kirim (antrean offline). Akan dicoba lagi saat online.');
+                if (showSuccessToast) showToast('Gagal sinkronisasi Google Sheets.');
+                return false;
+            } finally {
+                syncInFlight = false;
+            }
+        }
+
+        function scheduleAutoSync(reason = 'auto', delayMs = 1200) {
+            setPendingSync(true);
+            if (!settings.autoSync) {
+                setSyncNote('Perubahan tersimpan lokal (Auto-Sync nonaktif).');
+                return;
+            }
+            if (!String(settings.gasUrl || '').trim()) {
+                setSyncNote('Perubahan tersimpan lokal (URL Apps Script kosong).');
+                return;
+            }
+            if (navigator.onLine === false) {
+                setSyncNote('Offline: perubahan disimpan lokal & masuk antrean sync.');
+                return;
+            }
+            clearTimeout(autoSyncTimer);
+            autoSyncTimer = setTimeout(() => {
+                pushToGoogleSheets(reason, false);
+            }, delayMs);
+        }
 
         function applyTheme(theme) {
             const isDark = theme === 'dark';
@@ -1321,7 +1418,7 @@
                 const p = products.find(x => x.id === item.id);
                 if (p) p.stock = Math.max(0, p.stock - item.qty);
             });
-            saveProducts();
+            saveProducts(false);
 
             const trx = {
                 id: 'trx_' + Date.now(),
@@ -1348,7 +1445,8 @@
             };
 
             history.unshift(trx);
-            saveHistory();
+            saveHistory(false);
+            scheduleAutoSync('transaction', 400);
             updateKasbonBadge();
 
             cart = [];
@@ -1723,6 +1821,8 @@
             document.getElementById('set-store-phone').value = settings.storePhone;
             document.getElementById('set-cashier-name').value = settings.cashierName;
             document.getElementById('set-receipt-footer').value = settings.receiptFooter;
+            const autoSyncEl = document.getElementById('set-auto-sync');
+            if (autoSyncEl) autoSyncEl.checked = Boolean(settings.autoSync);
             const gasInput = document.getElementById('set-gas-url');
             if (gasInput) gasInput.value = settings.gasUrl || '';
             const r = document.querySelector(`input[name="paper-size"][value="${settings.paperSize}"]`);
@@ -1731,12 +1831,19 @@
             updateBtUI();
         }
 
+        document.getElementById('set-auto-sync').addEventListener('change', (e) => {
+            settings.autoSync = Boolean(e.target.checked);
+            saveSettings(false);
+            showToast(settings.autoSync ? 'Auto-Sync Google Sheets aktif' : 'Auto-Sync dimatikan');
+            if (settings.autoSync && hasPendingSync()) scheduleAutoSync('retry', 300);
+        });
+
         document.getElementById('input-store-logo').addEventListener('change', async (e) => {
             const file = e.target.files?.[0];
             if (!file) return;
             try {
                 settings.storeLogo = await compressLogoFile(file, 240);
-                saveSettings();
+                saveSettings(false);
                 renderBrandLogo();
                 showToast('Logo toko/UD berhasil dipasang!');
             } catch {
@@ -1747,7 +1854,7 @@
 
         document.getElementById('btn-remove-logo').addEventListener('click', () => {
             settings.storeLogo = '';
-            saveSettings();
+            saveSettings(false);
             renderBrandLogo();
             showToast('Logo dihapus.');
         });
@@ -1867,14 +1974,14 @@
         // Toggle cepat 58mm / 80mm di dalam Modal Print View
         document.getElementById('pv-size-58').addEventListener('click', () => {
             settings.paperSize = '58';
-            saveSettings();
+            saveSettings(false);
             updateDynamicPrintSize();
             updatePreviewSizeButtons();
             if (activeReceiptTrx) document.getElementById('receipt-preview-box').innerHTML = buildReceiptHtml(activeReceiptTrx, '58');
         });
         document.getElementById('pv-size-80').addEventListener('click', () => {
             settings.paperSize = '80';
-            saveSettings();
+            saveSettings(false);
             updateDynamicPrintSize();
             updatePreviewSizeButtons();
             if (activeReceiptTrx) document.getElementById('receipt-preview-box').innerHTML = buildReceiptHtml(activeReceiptTrx, '80');
@@ -2220,44 +2327,17 @@
             });
         });
 
-        // Sinkronisasi Google Sheets (Apps Script Web App)
+        // Sinkronisasi Manual Google Sheets (Apps Script Web App)
         document.getElementById('btn-sync-sheets').addEventListener('click', async () => {
             const urlInput = document.getElementById('set-gas-url');
             const gasUrl = (urlInput ? urlInput.value : settings.gasUrl || '').trim();
-            const note = document.getElementById('sync-status-note');
             if (!gasUrl) {
                 showToast('Isi URL Web App Google Apps Script terlebih dahulu.');
                 return;
             }
             settings.gasUrl = gasUrl;
-            saveSettings();
-            if (note) note.textContent = 'Mengirim data ke Google Sheets...';
-            try {
-                await fetch(gasUrl, {
-                    method: 'POST',
-                    mode: 'no-cors',
-                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                    body: JSON.stringify({
-                        action: 'sync_zamkasir',
-                        exportedAt: new Date().toISOString(),
-                        settings: {
-                            storeName: settings.storeName,
-                            storeAddress: settings.storeAddress,
-                            storePhone: settings.storePhone,
-                            cashierName: settings.cashierName
-                        },
-                        products,
-                        history
-                    })
-                });
-                const nowStr = formatDateTime(new Date().toISOString());
-                if (note) note.textContent = `Terkirim ke Google Sheets pada ${nowStr} (cek tab sheet Anda).`;
-                showToast('Permintaan sinkronisasi Google Sheets terkirim.');
-            } catch (err) {
-                console.error(err);
-                if (note) note.textContent = 'Gagal mengirim ke Google Sheets. Periksa koneksi/URL.';
-                showToast('Gagal sinkronisasi Google Sheets.');
-            }
+            saveSettings(false);
+            await pushToGoogleSheets('manual', true);
         });
 
         // Backup Data JSON
@@ -2286,9 +2366,10 @@
                     if (Array.isArray(parsed.products)) products = parsed.products;
                     if (Array.isArray(parsed.history)) history = parsed.history;
                     if (parsed.settings) settings = { ...DEFAULT_SETTINGS, ...parsed.settings };
-                    saveProducts();
-                    saveHistory();
-                    saveSettings();
+                    saveProducts(false);
+                    saveHistory(false);
+                    saveSettings(false);
+                    scheduleAutoSync('restore', 500);
                     loadSettingsForm();
                     renderBrandLogo();
                     renderPosProducts();
@@ -2310,6 +2391,8 @@
             settings.storePhone = document.getElementById('set-store-phone').value.trim();
             settings.cashierName = document.getElementById('set-cashier-name').value.trim() || 'Kasir';
             settings.receiptFooter = document.getElementById('set-receipt-footer').value.trim();
+            const autoSyncEl = document.getElementById('set-auto-sync');
+            if (autoSyncEl) settings.autoSync = Boolean(autoSyncEl.checked);
             const gasInput = document.getElementById('set-gas-url');
             if (gasInput) settings.gasUrl = gasInput.value.trim();
             const r = document.querySelector('input[name="paper-size"]:checked');
@@ -2327,9 +2410,10 @@
                 history = seedDemoHistory();
                 settings = { ...DEFAULT_SETTINGS };
                 cart = [];
-                saveProducts();
-                saveHistory();
-                saveSettings();
+                saveProducts(false);
+                saveHistory(false);
+                saveSettings(false);
+                scheduleAutoSync('reset', 500);
                 loadSettingsForm();
                 renderBrandLogo();
                 renderPosProducts();
@@ -2337,6 +2421,12 @@
                 updateKasbonBadge();
                 showToast('Data demo berhasil direset.');
             });
+        });
+
+        window.addEventListener('online', () => {
+            if (settings.autoSync && hasPendingSync()) {
+                pushToGoogleSheets('online-retry', false);
+            }
         });
 
         document.getElementById('btn-header-bt').addEventListener('click', () => switchTab('pengaturan'));
@@ -2370,6 +2460,9 @@
             renderCart();
             updateKasbonBadge();
             updateBtUI();
+            if (settings.autoSync && hasPendingSync() && navigator.onLine !== false) {
+                scheduleAutoSync('startup-retry', 1500);
+            }
         })();
     </script>
 </body>
