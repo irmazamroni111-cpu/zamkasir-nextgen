@@ -97,6 +97,16 @@
             border-top: 1px dashed #334155;
             margin: 6px 0;
         }
+        .receipt-logo {
+            display: block;
+            max-width: 34mm;
+            max-height: 16mm;
+            width: auto;
+            height: auto;
+            margin: 0 auto 4px auto;
+            object-fit: contain;
+            filter: grayscale(100%) contrast(140%);
+        }
 
         /* Print Only Thermal Area */
         #print-area {
@@ -151,7 +161,7 @@
             <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
                 <!-- Brand -->
                 <div class="flex items-center gap-2.5">
-                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 via-teal-500 to-indigo-600 text-white flex items-center justify-center shadow-lg shadow-emerald-500/20 shrink-0">
+                    <div id="header-brand-logo" class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 via-teal-500 to-indigo-600 text-white flex items-center justify-center shadow-lg shadow-emerald-500/20 shrink-0 overflow-hidden">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
                         </svg>
@@ -374,12 +384,33 @@
             <section id="tab-pengaturan" class="tab-panel hidden max-w-2xl space-y-4">
                 <form id="settings-form" class="glass border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">
                     <div>
-                        <h2 class="text-base font-extrabold">Pengaturan Toko &amp; Struk</h2>
-                        <p class="text-xs text-slate-500 dark:text-slate-400">Identitas ini otomatis tercetak di struk thermal &amp; pesan WhatsApp.</p>
+                        <h2 class="text-base font-extrabold">Pengaturan Toko / UD &amp; Struk</h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Logo &amp; identitas ini otomatis tampil di header, struk thermal, PDF, dan JPG.</p>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <!-- Logo Toko / UD -->
+                        <div class="sm:col-span-2 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-900/70 space-y-2.5">
+                            <label class="block text-xs font-bold">Logo Toko / UD</label>
+                            <div class="flex flex-wrap items-center gap-3.5">
+                                <div id="settings-logo-preview" class="w-16 h-16 rounded-xl border border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 flex items-center justify-center overflow-hidden shrink-0">
+                                    <span class="text-[10px] font-semibold text-slate-400 text-center px-1">Tanpa Logo</span>
+                                </div>
+                                <div class="flex-1 min-w-[200px] space-y-2">
+                                    <div class="flex flex-wrap gap-2">
+                                        <label for="input-store-logo" class="cursor-pointer px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
+                                            🖼️ Upload Logo
+                                            <input id="input-store-logo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="hidden">
+                                        </label>
+                                        <button id="btn-remove-logo" type="button" class="px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-400 text-xs font-bold transition">
+                                            Hapus Logo
+                                        </button>
+                                    </div>
+                                    <p class="text-[11px] text-slate-500 dark:text-slate-400">Disarankan PNG/JPG transparan atau latar putih (otomatis dikompres agar hemat storage).</p>
+                                </div>
+                            </div>
+                        </div>
                         <div class="sm:col-span-2">
-                            <label class="block text-xs font-semibold mb-1">Nama Toko</label>
+                            <label class="block text-xs font-semibold mb-1">Nama Toko / UD</label>
                             <input id="set-store-name" type="text" required class="w-full bg-white dark:bg-slate-900 rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/40">
                         </div>
                         <div class="sm:col-span-2">
@@ -657,7 +688,21 @@
                 <div class="grid grid-cols-4 gap-2">
                     <div class="col-span-1">
                         <label class="block text-xs font-semibold mb-1">Emoji</label>
-                        <input id="prod-emoji" type="text" value="📦" class="w-full text-center rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-2 text-lg">
+                        <input id="prod-emoji" type="text" list="emoji-presets" value="📦" class="w-full text-center rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-2 text-lg">
+                        <datalist id="emoji-presets">
+                            <option value="🌾">Beras</option>
+                            <option value="🫗">Minyak</option>
+                            <option value="🍚">Gula</option>
+                            <option value="🥚">Telur</option>
+                            <option value="🍜">Mie</option>
+                            <option value="☕">Kopi</option>
+                            <option value="🧃">Teh</option>
+                            <option value="💧">Air</option>
+                            <option value="🍪">Snack</option>
+                            <option value="🥔">Keripik</option>
+                            <option value="🧼">Sabun</option>
+                            <option value="🔥">Gas</option>
+                        </datalist>
                     </div>
                     <div class="col-span-3">
                         <label class="block text-xs font-semibold mb-1">Nama Produk</label>
@@ -742,6 +787,7 @@
         ];
 
         const DEFAULT_SETTINGS = {
+            storeLogo: '',
             storeName: 'Toko Sembako Berkah',
             storeAddress: 'Jl. Raya Utama No. 12, Lombok Tengah',
             storePhone: '081234567890',
@@ -835,7 +881,7 @@
             return [
                 {
                     id: 'demo_1', invoiceNo: 'ZK-DEMO-001', dateISO: new Date(Date.now() - 86400000 * 2).toISOString(),
-                    dayKey: dayKeyOffset(2), cashier: 'Kasir 1', storeName: DEFAULT_SETTINGS.storeName,
+                    dayKey: dayKeyOffset(2), cashier: 'Kasir 1', storeLogo: '', storeName: DEFAULT_SETTINGS.storeName,
                     storeAddress: DEFAULT_SETTINGS.storeAddress, storePhone: DEFAULT_SETTINGS.storePhone,
                     footer: DEFAULT_SETTINGS.receiptFooter,
                     items: [{ id: 'p1', name: 'Beras Premium 5kg', price: 74000, qty: 1 }, { id: 'p2', name: 'Minyak Goreng 1L', price: 18500, qty: 2 }],
@@ -843,7 +889,7 @@
                 },
                 {
                     id: 'demo_2', invoiceNo: 'ZK-DEMO-002', dateISO: new Date(Date.now() - 86400000).toISOString(),
-                    dayKey: dayKeyOffset(1), cashier: 'Kasir 1', storeName: DEFAULT_SETTINGS.storeName,
+                    dayKey: dayKeyOffset(1), cashier: 'Kasir 1', storeLogo: '', storeName: DEFAULT_SETTINGS.storeName,
                     storeAddress: DEFAULT_SETTINGS.storeAddress, storePhone: DEFAULT_SETTINGS.storePhone,
                     footer: DEFAULT_SETTINGS.receiptFooter,
                     items: [{ id: 'p4', name: 'Telur Ayam 1kg', price: 29000, qty: 1 }, { id: 'p3', name: 'Gula Pasir 1kg', price: 17500, qty: 1 }],
@@ -886,6 +932,51 @@
             document.getElementById('theme-icon').textContent = isDark ? '☀️' : '🌙';
             localStorage.setItem(KEYS.theme, theme);
             if (salesChart) renderSalesChart();
+        }
+
+        function renderBrandLogo() {
+            const headerBox = document.getElementById('header-brand-logo');
+            const previewBox = document.getElementById('settings-logo-preview');
+            const logo = settings.storeLogo || '';
+            if (headerBox) {
+                if (logo) {
+                    headerBox.className = 'w-10 h-10 rounded-xl bg-white border border-slate-200 dark:border-slate-700 flex items-center justify-center shadow-sm shrink-0 overflow-hidden p-0.5';
+                    headerBox.innerHTML = `<img src="${logo}" alt="Logo Toko" class="w-full h-full object-contain">`;
+                } else {
+                    headerBox.className = 'w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 via-teal-500 to-indigo-600 text-white flex items-center justify-center shadow-lg shadow-emerald-500/20 shrink-0 overflow-hidden';
+                    headerBox.innerHTML = `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>`;
+                }
+            }
+            if (previewBox) {
+                previewBox.innerHTML = logo
+                    ? `<img src="${logo}" alt="Preview Logo" class="w-full h-full object-contain p-1">`
+                    : `<span class="text-[10px] font-semibold text-slate-400 text-center px-1">Tanpa Logo</span>`;
+            }
+        }
+
+        function compressLogoFile(file, maxSize = 240) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const scale = Math.min(1, maxSize / Math.max(img.width || 1, img.height || 1));
+                        const w = Math.max(1, Math.round(img.width * scale));
+                        const h = Math.max(1, Math.round(img.height * scale));
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, w, h);
+                        const isPng = file.type === 'image/png' || file.type === 'image/webp' || file.type === 'image/svg+xml';
+                        resolve(canvas.toDataURL(isPng ? 'image/png' : 'image/jpeg', 0.88));
+                    };
+                    img.onerror = reject;
+                    img.src = ev.target.result;
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
         }
 
         function formatRibuan(n) {
@@ -1238,6 +1329,7 @@
                 dateISO: new Date().toISOString(),
                 dayKey: getTodayKey(),
                 cashier: settings.cashierName || 'Kasir',
+                storeLogo: settings.storeLogo || '',
                 storeName: settings.storeName,
                 storeAddress: settings.storeAddress,
                 storePhone: settings.storePhone,
@@ -1275,6 +1367,7 @@
         function buildReceiptHtml(trx, forcedSize = null) {
             const size = forcedSize || settings.paperSize || '58';
             const cls = size === '80' ? 'receipt-80' : 'receipt-58';
+            const logoSrc = trx.storeLogo || settings.storeLogo || '';
             const itemsHtml = trx.items.map(it => `
                 <div class="mb-1">
                     <div class="font-semibold">${escapeHtml(it.name)}</div>
@@ -1288,6 +1381,7 @@
             return `
                 <div class="receipt-paper font-mono ${cls}">
                     <div class="text-center">
+                        ${logoSrc ? `<img src="${logoSrc}" alt="Logo" class="receipt-logo">` : ''}
                         <div class="font-bold text-sm uppercase">${escapeHtml(trx.storeName)}</div>
                         ${trx.storeAddress ? `<div>${escapeHtml(trx.storeAddress)}</div>` : ''}
                         ${trx.storePhone ? `<div>Telp/WA: ${escapeHtml(trx.storePhone)}</div>` : ''}
@@ -1633,8 +1727,30 @@
             if (gasInput) gasInput.value = settings.gasUrl || '';
             const r = document.querySelector(`input[name="paper-size"][value="${settings.paperSize}"]`);
             if (r) r.checked = true;
+            renderBrandLogo();
             updateBtUI();
         }
+
+        document.getElementById('input-store-logo').addEventListener('change', async (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            try {
+                settings.storeLogo = await compressLogoFile(file, 240);
+                saveSettings();
+                renderBrandLogo();
+                showToast('Logo toko/UD berhasil dipasang!');
+            } catch {
+                showToast('Gagal memuat gambar logo.');
+            }
+            e.target.value = '';
+        });
+
+        document.getElementById('btn-remove-logo').addEventListener('click', () => {
+            settings.storeLogo = '';
+            saveSettings();
+            renderBrandLogo();
+            showToast('Logo dihapus.');
+        });
 
         document.getElementById('btn-theme-toggle').addEventListener('click', () => {
             const isDark = document.documentElement.classList.contains('dark');
@@ -1724,6 +1840,7 @@
                 invoiceNo: 'DRAFT-' + generateInvoiceNo(),
                 dateISO: new Date().toISOString(),
                 cashier: settings.cashierName || 'Kasir',
+                storeLogo: settings.storeLogo || '',
                 storeName: settings.storeName,
                 storeAddress: settings.storeAddress,
                 storePhone: settings.storePhone,
@@ -1801,8 +1918,19 @@
             sendWA(activeReceiptTrx, Boolean(activeReceiptTrx.isKasbon && !activeReceiptTrx.paidOff), phoneOverride);
         });
 
-        // Download Nota PDF (jsPDF) sesuai ukuran kertas thermal
-        document.getElementById('btn-download-pdf').addEventListener('click', () => {
+        function loadImageForCanvas(src) {
+            return new Promise((resolve) => {
+                if (!src) return resolve(null);
+                const img = new Image();
+                img.crossOrigin = 'anonymous';
+                img.onload = () => resolve(img);
+                img.onerror = () => resolve(null);
+                img.src = src;
+            });
+        }
+
+        // Download Nota PDF (jsPDF) sesuai ukuran kertas thermal + logo
+        document.getElementById('btn-download-pdf').addEventListener('click', async () => {
             if (!activeReceiptTrx) return;
             if (!window.jspdf || !window.jspdf.jsPDF) {
                 showToast('Library PDF belum siap. Coba lagi sebentar.');
@@ -1811,11 +1939,23 @@
             try {
                 const { jsPDF } = window.jspdf;
                 const trx = activeReceiptTrx;
+                const logoSrc = trx.storeLogo || settings.storeLogo || '';
+                const logoImg = await loadImageForCanvas(logoSrc);
                 const widthMm = settings.paperSize === '80' ? 80 : 58;
-                const estHeightMm = Math.max(90, 62 + trx.items.length * 11);
+                const logoHeightMm = logoImg ? 14 : 0;
+                const estHeightMm = Math.max(95, 64 + logoHeightMm + trx.items.length * 11);
                 const doc = new jsPDF({ unit: 'mm', format: [widthMm, estHeightMm] });
                 const pad = 4;
-                let y = 7;
+                let y = 6;
+
+                if (logoImg) {
+                    const ratio = Math.min(26 / (logoImg.width || 1), logoHeightMm / (logoImg.height || 1));
+                    const lw = Math.max(8, (logoImg.width || 1) * ratio);
+                    const lh = Math.max(6, (logoImg.height || 1) * ratio);
+                    const fmt = logoSrc.includes('image/png') ? 'PNG' : 'JPEG';
+                    doc.addImage(logoImg, fmt, (widthMm - lw) / 2, y, lw, lh);
+                    y += lh + 2.5;
+                }
 
                 doc.setFont('courier', 'bold');
                 doc.setFontSize(10);
@@ -1898,18 +2038,20 @@
             showToast('Nota TXT berhasil didownload!');
         });
 
-        // Download Nota JPG (Canvas 2D murni, tajam & ringan)
-        document.getElementById('btn-download-jpg').addEventListener('click', () => {
+        // Download Nota JPG (Canvas 2D murni + logo)
+        document.getElementById('btn-download-jpg').addEventListener('click', async () => {
             if (!activeReceiptTrx) return;
             try {
                 const trx = activeReceiptTrx;
+                const logoSrc = trx.storeLogo || settings.storeLogo || '';
+                const logoImg = await loadImageForCanvas(logoSrc);
                 const is80 = settings.paperSize === '80';
                 const canvasW = is80 ? 640 : 460;
                 const pad = 28;
                 const lineH = 26;
                 const itemCount = (trx.items || []).length;
 
-                let estH = 340 + itemCount * (lineH * 2 + 6);
+                let estH = 340 + (logoImg ? 110 : 0) + itemCount * (lineH * 2 + 6);
                 if (trx.customerName) estH += lineH;
                 if (trx.discount > 0) estH += lineH;
                 if (trx.storeAddress) estH += lineH;
@@ -1938,6 +2080,14 @@
                     ctx.setLineDash([]);
                     y += 18;
                 };
+
+                if (logoImg) {
+                    const ratio = Math.min(180 / (logoImg.width || 1), 92 / (logoImg.height || 1));
+                    const lw = Math.max(40, (logoImg.width || 1) * ratio);
+                    const lh = Math.max(30, (logoImg.height || 1) * ratio);
+                    ctx.drawImage(logoImg, centerX - lw / 2, y, lw, lh);
+                    y += lh + 10;
+                }
 
                 ctx.textAlign = 'center';
                 ctx.font = 'bold 24px "JetBrains Mono", monospace';
@@ -2140,6 +2290,7 @@
                     saveHistory();
                     saveSettings();
                     loadSettingsForm();
+                    renderBrandLogo();
                     renderPosProducts();
                     renderCart();
                     updateKasbonBadge();
@@ -2165,6 +2316,7 @@
             settings.paperSize = r ? r.value : '58';
             saveSettings();
             document.getElementById('header-store-name').textContent = settings.storeName;
+            renderBrandLogo();
             updateDynamicPrintSize();
             showToast('Pengaturan disimpan!');
         });
@@ -2179,6 +2331,7 @@
                 saveHistory();
                 saveSettings();
                 loadSettingsForm();
+                renderBrandLogo();
                 renderPosProducts();
                 renderCart();
                 updateKasbonBadge();
@@ -2210,6 +2363,7 @@
             loadStorage();
             document.getElementById('sound-icon').textContent = soundEnabled ? '🔊' : '🔇';
             document.getElementById('header-store-name').textContent = settings.storeName;
+            renderBrandLogo();
             updateDynamicPrintSize();
             renderCategories();
             renderPosProducts();
