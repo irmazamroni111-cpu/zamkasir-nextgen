@@ -622,6 +622,9 @@
                                 <span>🖨️</span> Cetak Struk (Browser)
                             </button>
                             <button id="btn-print-bt" type="button" class="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition">
+                                <span>📶</span> Cetak BT
+                            </button>
+                        </div>
                         <div class="grid grid-cols-3 gap-2">
                             <button id="btn-download-pdf" type="button" class="py-2.5 px-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold flex items-center justify-center gap-1 transition">
                                 <span>📥</span> PDF
@@ -1659,6 +1662,30 @@
             document.getElementById('manual-barcode-input').value = '';
         });
 
+        document.getElementById('btn-add-product').addEventListener('click', () => openProductModal(''));
+        document.getElementById('product-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const id = document.getElementById('prod-id').value.trim();
+            const payload = {
+                id: id || ('p_' + Date.now()),
+                emoji: document.getElementById('prod-emoji').value.trim() || '📦',
+                name: document.getElementById('prod-name').value.trim(),
+                barcode: document.getElementById('prod-barcode').value.trim(),
+                category: document.getElementById('prod-category').value,
+                price: Math.max(0, Number(document.getElementById('prod-price').value) || 0),
+                stock: Math.max(0, Number(document.getElementById('prod-stock').value) || 0)
+            };
+            if (!payload.name) return;
+            const idx = products.findIndex(x => x.id === id);
+            if (idx >= 0) products[idx] = payload;
+            else products.unshift(payload);
+            saveProducts();
+            closeModal('product-modal');
+            renderManageProducts();
+            renderPosProducts();
+            showToast(idx >= 0 ? 'Produk diperbarui!' : 'Produk ditambahkan!');
+        });
+
         document.getElementById('btn-clear-cart').addEventListener('click', () => {
             if (!cart.length) return;
             showConfirm('Kosongkan keranjang belanja?', () => {
@@ -1736,13 +1763,18 @@
             if (activeReceiptTrx) document.getElementById('receipt-preview-box').innerHTML = buildReceiptHtml(activeReceiptTrx, '80');
         });
 
-        // Salin teks nota WA
-        document.getElementById('btn-copy-wa-text').addEventListener('click', () => {
+        // Salin teks nota WA (Clipboard API + fallback)
+        document.getElementById('btn-copy-wa-text').addEventListener('click', async () => {
             const ta = document.getElementById('pv-wa-preview');
-            ta.select();
-            ta.setSelectionRange(0, 99999);
+            const text = ta.value;
             try {
-                document.execCommand('copy');
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(text);
+                } else {
+                    ta.select();
+                    ta.setSelectionRange(0, 99999);
+                    document.execCommand('copy');
+                }
                 showToast('Teks nota berhasil disalin!');
             } catch {
                 showToast('Gagal menyalin teks.');
@@ -1752,8 +1784,15 @@
         document.getElementById('btn-print-browser').addEventListener('click', () => {
             if (!activeReceiptTrx) return;
             updateDynamicPrintSize();
-            document.getElementById('print-area').innerHTML = buildReceiptHtml(activeReceiptTrx, settings.paperSize);
+            const printArea = document.getElementById('print-area');
+            printArea.innerHTML = buildReceiptHtml(activeReceiptTrx, settings.paperSize);
+            const cleanup = () => {
+                printArea.innerHTML = '';
+                window.removeEventListener('afterprint', cleanup);
+            };
+            window.addEventListener('afterprint', cleanup);
             window.print();
+            setTimeout(cleanup, 2000);
         });
         document.getElementById('btn-print-bt').addEventListener('click', () => printBt(activeReceiptTrx));
         document.getElementById('btn-send-wa').addEventListener('click', () => {
@@ -1870,7 +1909,6 @@
                 const lineH = 26;
                 const itemCount = (trx.items || []).length;
 
-                // Hitung tinggi kanvas secara dinamis agar tidak terpotong
                 let estH = 340 + itemCount * (lineH * 2 + 6);
                 if (trx.customerName) estH += lineH;
                 if (trx.discount > 0) estH += lineH;
@@ -1882,7 +1920,6 @@
                 canvas.height = estH;
                 const ctx = canvas.getContext('2d');
 
-                // Latar belakang putih bersih
                 ctx.fillStyle = '#ffffff';
                 ctx.fillRect(0, 0, canvasW, estH);
                 ctx.fillStyle = '#0f172a';
@@ -1902,7 +1939,6 @@
                     y += 18;
                 };
 
-                // Header Toko
                 ctx.textAlign = 'center';
                 ctx.font = 'bold 24px "JetBrains Mono", monospace';
                 ctx.fillText(String(trx.storeName || 'ZAMKASIR').toUpperCase(), centerX, y);
@@ -1920,7 +1956,6 @@
                 ctx.fillStyle = '#0f172a';
                 drawDash();
 
-                // Metadata Nota
                 const drawPair = (left, right, bold = false, size = 15) => {
                     ctx.font = `${bold ? 'bold ' : ''}${size}px "JetBrains Mono", monospace`;
                     ctx.textAlign = 'left';
@@ -1936,7 +1971,6 @@
                 if (trx.customerName) drawPair('Pelanggan', trx.customerName, true);
                 drawDash();
 
-                // Daftar Item
                 (trx.items || []).forEach(it => {
                     ctx.textAlign = 'left';
                     ctx.font = 'bold 16px "JetBrains Mono", monospace';
@@ -1950,7 +1984,6 @@
                 });
                 drawDash();
 
-                // Ringkasan Total
                 drawPair('Subtotal', formatRibuan(trx.subtotal));
                 if (trx.discount > 0) drawPair('Diskon', '-' + formatRibuan(trx.discount));
                 y += 4;
@@ -1966,7 +1999,6 @@
                 }
                 drawDash();
 
-                // Footer
                 ctx.textAlign = 'center';
                 ctx.font = '14px "JetBrains Mono", monospace';
                 ctx.fillStyle = '#334155';
@@ -1976,7 +2008,6 @@
                 ctx.fillStyle = '#64748b';
                 ctx.fillText('Dicetak oleh ZAMKASIR', centerX, y);
 
-                // Export ke JPG & Download
                 const dataUrl = canvas.toDataURL('image/jpeg', 0.95);
                 const a = document.createElement('a');
                 a.href = dataUrl;
@@ -1988,6 +2019,94 @@
             } catch (err) {
                 console.error(err);
                 showToast('Gagal membuat gambar JPG nota.');
+            }
+        });
+
+        // Export CSV (Excel)
+        document.getElementById('btn-export-csv').addEventListener('click', () => {
+            if (!history.length) {
+                showToast('Belum ada riwayat transaksi untuk diexport.');
+                return;
+            }
+            const headers = ['No Nota', 'Tanggal', 'Kasir', 'Pelanggan', 'Metode', 'Status', 'Subtotal', 'Diskon', 'Total', 'Item'];
+            const escCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+            const rows = history.map(t => [
+                t.invoiceNo,
+                formatDateTime(t.dateISO),
+                t.cashier || '',
+                t.customerName || '',
+                t.method,
+                t.isKasbon ? (t.paidOff ? 'Lunas' : 'Belum Lunas') : 'Lunas',
+                t.subtotal,
+                t.discount,
+                t.total,
+                (t.items || []).map(i => `${i.name} (${i.qty}x)`).join('; ')
+            ]);
+            const csv = '\uFEFF' + [headers, ...rows].map(r => r.map(escCsv).join(',')).join('\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Laporan-ZAMKASIR-${getTodayKey()}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Laporan CSV berhasil diunduh!');
+        });
+
+        // Hapus Riwayat Transaksi
+        document.getElementById('btn-clear-history').addEventListener('click', () => {
+            if (!history.length) {
+                showToast('Riwayat sudah kosong.');
+                return;
+            }
+            showConfirm('Hapus seluruh riwayat transaksi & kasbon?', () => {
+                history = [];
+                saveHistory();
+                updateKasbonBadge();
+                renderLaporan();
+                showToast('Riwayat transaksi dihapus.');
+            });
+        });
+
+        // Sinkronisasi Google Sheets (Apps Script Web App)
+        document.getElementById('btn-sync-sheets').addEventListener('click', async () => {
+            const urlInput = document.getElementById('set-gas-url');
+            const gasUrl = (urlInput ? urlInput.value : settings.gasUrl || '').trim();
+            const note = document.getElementById('sync-status-note');
+            if (!gasUrl) {
+                showToast('Isi URL Web App Google Apps Script terlebih dahulu.');
+                return;
+            }
+            settings.gasUrl = gasUrl;
+            saveSettings();
+            if (note) note.textContent = 'Mengirim data ke Google Sheets...';
+            try {
+                await fetch(gasUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({
+                        action: 'sync_zamkasir',
+                        exportedAt: new Date().toISOString(),
+                        settings: {
+                            storeName: settings.storeName,
+                            storeAddress: settings.storeAddress,
+                            storePhone: settings.storePhone,
+                            cashierName: settings.cashierName
+                        },
+                        products,
+                        history
+                    })
+                });
+                const nowStr = formatDateTime(new Date().toISOString());
+                if (note) note.textContent = `Terkirim ke Google Sheets pada ${nowStr} (cek tab sheet Anda).`;
+                showToast('Permintaan sinkronisasi Google Sheets terkirim.');
+            } catch (err) {
+                console.error(err);
+                if (note) note.textContent = 'Gagal mengirim ke Google Sheets. Periksa koneksi/URL.';
+                showToast('Gagal sinkronisasi Google Sheets.');
             }
         });
 
